@@ -13,7 +13,7 @@ const navigation = [
   { label: '视频处理', href: '/video' },
   { label: '音频处理', href: null },
   { label: 'AI 创作', href: null },
-  { label: '任务管理', href: null },
+  { label: '任务管理', href: '/tasks' },
   { label: '个人中心', href: null },
   { label: '设置', href: null },
   { label: '关于', href: null },

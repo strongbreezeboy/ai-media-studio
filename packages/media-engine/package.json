@@ -50,7 +50,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@xinmark/media-core": "^0.1.0",
+    "@xinmark/media-core": "workspace:*",
     "mediabunny": "1.66.2"
   },
   "devDependencies": {

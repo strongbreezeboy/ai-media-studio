@@ -1,8 +1,7 @@
 
 'use client';
 
-import { useEffect } from 'react';
-
+import { useEffect, useRef, useState } from 'react';
 import { useMediaFile } from '@/hooks/use-media-file';
 import { useVideoPlayer } from '@/hooks/use-video-player';
 import { useVideoTrimmer } from '@/hooks/use-video-trimmer';
@@ -17,6 +16,7 @@ import { VideoTimelinePanel } from '@/components/video-timeline-panel';
 import { VideoInspectorPanel } from '@/components/video-inspector-panel';
 
 import { formatDuration, formatSize } from '@/lib/media-format';
+import { getProjectByTaskId } from '@/lib/project-storage';
 
 export function VideoWorkspace() {
   const {
@@ -36,9 +36,14 @@ export function VideoWorkspace() {
     handleRemoveFile: removeMediaFile,
   } = useMediaFile();
 
-  const { engine, tasks, cancelTask } = useMediaTasks();
+  const {
+    engine,
+    tasks,
+    cancelTask,
+    clearFinishedTasks,
+  } = useMediaTasks();
 
-  const isProcessing = tasks.some(
+  const isAnyTaskProcessing = tasks.some(
     (task) =>
       task.status === 'pending' ||
       task.status === 'processing'
@@ -74,7 +79,12 @@ export function VideoWorkspace() {
     handleTimelinePointerMove,
   } = useVideoPlayer(videoDuration);
 
-  const { trimmedUrl, handleCreateTask } = useVideoTrimTask({
+  const {
+    trimmedUrl,
+    isProcessing: isTrimming,
+    saveWarning,
+    handleCreateTask,
+  } = useVideoTrimTask({
     engine,
     file,
     videoDuration,
@@ -82,6 +92,19 @@ export function VideoWorkspace() {
     trimEnd,
     setError,
   });
+
+  // 当前选中的历史任务结果
+  const [selectedResultUrl, setSelectedResultUrl] = useState('');
+  const [selectedResultTaskId, setSelectedResultTaskId] = useState<string | null>(null);
+  const resultRequestIdRef = useRef(0);
+
+   useEffect(() => {
+    if (!selectedResultUrl) return;
+
+    return () => {
+      URL.revokeObjectURL(selectedResultUrl);
+    };
+  }, [selectedResultUrl]);
 
   async function handleSelectFile(selectedFile: File) {
     setCurrentTime(0);
@@ -91,6 +114,36 @@ export function VideoWorkspace() {
   function handleRemoveFile() {
     setCurrentTime(0);
     removeMediaFile();
+  }
+
+  async function handleViewResult(taskId: string) {
+    const requestId = ++resultRequestIdRef.current;
+
+    try {
+      const project = await getProjectByTaskId(taskId);
+
+      // 防止快速切换任务时，旧请求覆盖新结果
+      if (requestId !== resultRequestIdRef.current) return;
+
+      if (!project?.outputBlob) {
+        setError('没有找到该任务保存的视频结果');
+        return;
+      }
+
+      const url = URL.createObjectURL(project.outputBlob);
+
+      setSelectedResultUrl(url);
+      setSelectedResultTaskId(taskId);
+      setError('');
+    } catch (err) {
+      if (requestId !== resultRequestIdRef.current) return;
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : '读取任务视频结果失败',
+      );
+    }
   }
 
   const playheadPercent =
@@ -116,13 +169,13 @@ export function VideoWorkspace() {
         <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#101827] px-3 py-2">
           <span
             className={`h-2 w-2 rounded-full ${
-              isProcessing
+              isAnyTaskProcessing
                 ? 'animate-pulse bg-amber-400'
                 : 'bg-emerald-400'
             }`}
           />
           <span className="text-xs text-slate-400">
-            {isProcessing ? '任务处理中' : '工作台就绪'}
+            {isAnyTaskProcessing ? '任务处理中' : '工作台就绪'}
           </span>
         </div>
       </header>
@@ -191,6 +244,11 @@ export function VideoWorkspace() {
               {error}
             </p>
           )}
+          {saveWarning && (
+            <p className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-sm text-amber-300">
+              {saveWarning}
+            </p>
+          )}
         </section>
 
         <aside className="min-w-0">
@@ -200,7 +258,7 @@ export function VideoWorkspace() {
               trimStart={trimStart}
               trimEnd={trimEnd}
               trimDuration={trimDuration}
-              isProcessing={isProcessing}
+              isProcessing={isTrimming}
               onTrimStartChange={handleTrimStartChange}
               onTrimEndChange={handleTrimEndChange}
               onSeekVideo={handleSeekVideo}
@@ -259,7 +317,12 @@ export function VideoWorkspace() {
           </span>
         </div>
 
-        <MediaTaskList tasks={tasks} onCancelTask={cancelTask} />
+        <MediaTaskList
+          tasks={tasks}
+          onCancelTask={cancelTask}
+          onViewResult={handleViewResult}
+          onClearFinishedTasks={clearFinishedTasks}
+        />
 
         {tasks.length === 0 && (
           <div className="rounded-lg border border-dashed border-slate-800 px-4 py-6 text-center">
@@ -271,7 +334,19 @@ export function VideoWorkspace() {
         )}
       </section>
 
-      {trimmedUrl && <TrimmedVideoResult url={trimmedUrl} />}
+      {(selectedResultUrl || trimmedUrl) && (
+        <div>
+          {selectedResultTaskId && selectedResultUrl && (
+            <p className="mb-2 text-sm text-slate-400">
+              当前查看：任务 {selectedResultTaskId}
+            </p>
+          )}
+
+          <TrimmedVideoResult
+            url={selectedResultUrl || trimmedUrl}
+          />
+        </div>
+      )}
     </div>
   );
 }

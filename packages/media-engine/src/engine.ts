@@ -139,6 +139,12 @@ export class MediaEngine {
   }
 
   /**
+   * 清理所有已结束的任务
+   */
+  clearFinishedTasks(): number {
+    return this.taskManager.clearFinishedTasks();
+  }
+  /**
    * 订阅任务状态变化
    */
   subscribe(

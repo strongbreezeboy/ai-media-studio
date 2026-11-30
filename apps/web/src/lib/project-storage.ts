@@ -171,6 +171,35 @@ export async function getProjectById(
   }
 }
 
+
+/**
+ * 根据任务 ID 获取项目
+ */
+export async function getProjectByTaskId(
+  taskId: string,
+): Promise<MediaProject | undefined> {
+  const database = await openDatabase();
+
+  try {
+    return await new Promise<MediaProject | undefined>((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, 'readonly');
+      const store = transaction.objectStore(STORE_NAME);
+      const index = store.index('taskId');
+      const request = index.get(taskId);
+
+      request.onsuccess = () => {
+        resolve(request.result as MediaProject | undefined);
+      };
+
+      request.onerror = () => {
+        reject(request.error ?? new Error('根据任务 ID 读取项目失败'));
+      };
+    });
+  } finally {
+    database.close();
+  }
+}
+
 /**
  * 删除项目
  */

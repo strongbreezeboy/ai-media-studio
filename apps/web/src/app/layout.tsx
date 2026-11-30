@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { AppShell } from '@/components/app-shell';
+import { MediaTaskProvider } from '@/providers/media-task-provider';
 import './globals.css';
 
 const geistSans = Geist({
@@ -33,7 +34,9 @@ export default function RootLayout({
             <div className="min-h-screen bg-[#080b14]" />
           }
         >
-          <AppShell>{children}</AppShell>
+          <MediaTaskProvider>
+            <AppShell>{children}</AppShell>
+          </MediaTaskProvider>
         </Suspense>
       </body>
     </html>
