@@ -66,8 +66,8 @@ importers:
   packages/media-engine:
     dependencies:
       '@xinmark/media-core':
-        specifier: workspace:*
-        version: link:../media-core
+        specifier: 0.2.0
+        version: 0.2.0
       mediabunny:
         specifier: 1.66.2
         version: 1.66.2
@@ -1216,6 +1216,9 @@ packages:
 
   '@vitest/spy@5.1.0':
     resolution: {integrity: sha512-2DPO5OMHWKrBngC+fCmTQqemNF0gidRhp3lxbBmRhW+M1XJrfgPpqNqWVevXtn2f2ufD5ZaR1B6B641aAlcX5A==}
+
+  '@xinmark/media-core@0.2.0':
+    resolution: {integrity: sha512-7V3TrEwWvsucqQDHTBa+Pv2hjNLaW//fQq0DEJgVnLhupGf557Wrw4jIDalzPyWgd8Bz6uuJI0hjcIZTVdNbag==}
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -3689,6 +3692,8 @@ snapshots:
       vite: 8.3.8(@types/node@24.19.2)(esbuild@0.27.7)(jiti@2.7.0)
 
   '@vitest/spy@5.1.0': {}
+
+  '@xinmark/media-core@0.2.0': {}
 
   acorn-jsx@5.3.2(acorn@8.19.0):
     dependencies:

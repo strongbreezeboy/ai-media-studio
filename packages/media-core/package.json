@@ -1,6 +1,6 @@
 {
   "name": "@xinmark/media-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A TypeScript core library for browser-based audio and video processing, featuring media metadata, task scheduling, concurrency control and resource management.",
   "author": "Xin Mark",
   "repository": {
