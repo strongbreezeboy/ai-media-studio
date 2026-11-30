@@ -466,7 +466,30 @@ const tasks = manager.getAll();
 
 两个方法都返回任务数据副本，外部修改不会直接影响管理器内部状态。
 
-### 9. 获取取消信号
+### 9. 清理已结束任务
+
+使用 clearFinishedTasks() 清理所有已经结束的任务。
+
+const removedCount = manager.clearFinishedTasks();
+
+console.log(`清理了 ${removedCount} 个任务`);
+
+清理规则：
+
+清理 completed、failed 和 cancelled 状态的任务。
+
+保留 pending 和 processing 状态的任务。
+
+清理后会通知任务监听器。
+
+没有可清理的任务时，不会触发额外通知。
+
+返回实际清理的任务数量。
+
+该方法只清理 MediaTaskManager 内存中的任务记录，不会删除已经保存到本地持久化存储中的项目或处理结果。
+
+
+### 10. 获取取消信号
 
 ```ts
 const signal = manager.getSignal(taskId);
@@ -480,7 +503,7 @@ AbortSignal | undefined
 
 任务进入终态后，其控制器会被清理，因此可能返回 `undefined`。
 
-### 10. 订阅任务变化
+### 11. 订阅任务变化
 
 ```ts
 const unsubscribe = manager.subscribe((tasks) => {

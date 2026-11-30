@@ -1552,4 +1552,135 @@ describe('MediaTaskManager', () => {
     });
 
   });
+
+  describe('任务清理', () => {
+    it('应该清理所有已结束任务并保留 pending 任务', async () => {
+      const manager = new MediaTaskManager();
+
+      // 创建已完成任务
+      const completedTask = manager.create({
+        type: 'video-encode',
+      });
+
+      await manager.run(completedTask.id, async () => 'done');
+
+      // 创建失败任务
+      const failedTask = manager.create({
+        type: 'video-encode',
+      });
+
+      await expect(
+        manager.run(failedTask.id, async () => {
+          throw new Error('处理失败');
+        })
+      ).rejects.toThrow('处理失败');
+
+      // 创建已取消任务
+      const cancelledTask = manager.create({
+        type: 'video-encode',
+      });
+
+      manager.cancel(cancelledTask.id);
+
+      // 创建待处理任务
+      const pendingTask = manager.create({
+        type: 'video-encode',
+      });
+
+      // 清理已结束任务
+      const removedCount = manager.clearFinishedTasks();
+
+      expect(removedCount).toBe(3);
+
+      // 已结束任务应该被删除
+      expect(manager.get(completedTask.id)).toBeUndefined();
+      expect(manager.get(failedTask.id)).toBeUndefined();
+      expect(manager.get(cancelledTask.id)).toBeUndefined();
+
+      // pending 任务应该保留
+      expect(manager.get(pendingTask.id)?.status).toBe('pending');
+    });
+    it('不应该清理正在执行的任务', async () => {
+      const manager = new MediaTaskManager();
+
+      let resolveTask!: (value: string) => void;
+      let markStarted!: () => void;
+
+      const started = new Promise<void>((resolve) => {
+        markStarted = resolve;
+      });
+
+      const task = manager.create({
+        type: 'video-encode',
+      });
+
+      const runningPromise = manager.run(task.id, async () => {
+        markStarted();
+
+        return new Promise<string>((resolve) => {
+          resolveTask = resolve;
+        });
+      });
+
+      await started;
+
+      expect(manager.get(task.id)?.status).toBe('processing');
+
+      const removedCount = manager.clearFinishedTasks();
+
+      expect(removedCount).toBe(0);
+      expect(manager.get(task.id)?.status).toBe('processing');
+
+      resolveTask('done');
+      await runningPromise;
+
+      expect(manager.get(task.id)?.status).toBe('completed');
+    });
+    it('清理任务后应该通知监听器', async () => {
+      const manager = new MediaTaskManager();
+
+      const task = manager.create({
+        type: 'video-encode',
+      });
+
+      await manager.run(task.id, async () => 'done');
+
+      const listener = vi.fn();
+
+      manager.subscribe(listener);
+
+      // subscribe 会立即触发一次通知
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      manager.clearFinishedTasks();
+
+      // 清理后再次通知
+      expect(listener).toHaveBeenCalledTimes(2);
+
+      // 通知中的任务列表应该为空
+      expect(listener).toHaveBeenLastCalledWith([]);
+    });
+    it('没有已结束任务时不应该通知监听器', () => {
+      const manager = new MediaTaskManager();
+
+      manager.create({
+        type: 'video-encode',
+      });
+
+      const listener = vi.fn();
+
+      manager.subscribe(listener);
+
+      // subscribe 本身会立即通知一次
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      const removedCount = manager.clearFinishedTasks();
+
+      expect(removedCount).toBe(0);
+
+      // 没有清理任务，不应该再次通知
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+  });
+
 });

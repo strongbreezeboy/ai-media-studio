@@ -266,6 +266,26 @@ export class MediaTaskManager {
   }
 
   /**
+   * 清理所有已结束的任务
+   *
+   * 只清理 completed、failed、cancelled 状态的任务，
+   * 保留 pending 和 processing 状态的任务。
+   */
+  clearFinishedTasks(): number {
+    let removedCount = 0;
+    for (const [id, task] of this.tasks) {
+      if (this.isTerminalStatus(task.status)) {
+        this.tasks.delete(id);
+        removedCount++;
+      }
+    }
+    if (removedCount > 0) {
+      this.notify();
+    }
+    return removedCount;
+  }
+
+  /**
    * 获取任务的取消信号
    */
   getSignal(id: string): AbortSignal | undefined {
@@ -274,7 +294,7 @@ export class MediaTaskManager {
 
   /**
   * 提交任务到执行队列
-  å*/
+  */
   async run<T>(
     id: string,
     executor: TaskExecutor<T>
