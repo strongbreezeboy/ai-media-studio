@@ -253,25 +253,39 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
             </p>
           </div>
 
-          <div className="rounded-lg border border-slate-800 bg-[#0c1321] p-4">
-            <p className="text-xs text-slate-500">
-              裁剪开始时间
-            </p>
+          { 'start' in project.parameters ? (
+            <>
+              <div className="rounded-lg border border-slate-800 bg-[#0c1321] p-4">
+                <p className="text-xs text-slate-500">
+                  裁剪开始时间
+                </p>
 
-            <p className="mt-2 text-sm text-slate-200">
-              {project.parameters.start} 秒
-            </p>
-          </div>
+                <p className="mt-2 text-sm text-slate-200">
+                  {project.parameters.start} 秒
+                </p>
+              </div>
 
-          <div className="rounded-lg border border-slate-800 bg-[#0c1321] p-4">
-            <p className="text-xs text-slate-500">
-              裁剪结束时间
-            </p>
+              <div className="rounded-lg border border-slate-800 bg-[#0c1321] p-4">
+                <p className="text-xs text-slate-500">
+                  裁剪结束时间
+                </p>
 
-            <p className="mt-2 text-sm text-slate-200">
-              {project.parameters.end} 秒
-            </p>
-          </div>
+                <p className="mt-2 text-sm text-slate-200">
+                  {project.parameters.end} 秒
+                </p>
+              </div>
+            </>
+          ) : (
+            <div className="rounded-lg border border-slate-800 bg-[#0c1321] p-4">
+              <p className="text-xs text-slate-500">
+                输出格式
+              </p>
+
+              <p className="mt-2 text-sm text-slate-200">
+                {project.parameters.format.toUpperCase()}
+              </p>
+            </div>
+          )}
 
           <div className="rounded-lg border border-slate-800 bg-[#0c1321] p-4">
             <p className="text-xs text-slate-500">

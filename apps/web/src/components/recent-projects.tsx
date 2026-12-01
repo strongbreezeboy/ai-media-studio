@@ -178,9 +178,15 @@ export function RecentProjects() {
               </p>
 
               <div className="mt-3 space-y-1 text-xs text-slate-500">
-                <p>
-                  裁剪区间：{project.parameters.start}s - {project.parameters.end}s
-                </p>
+                {'start' in project.parameters ? (
+                  <p>
+                    裁剪区间：{project.parameters.start}s - {project.parameters.end}s
+                  </p>
+                ) : (
+                  <p>
+                    输出格式：{project.parameters.format.toUpperCase()}
+                  </p>
+                )}
 
                 <p>
                   输出大小：

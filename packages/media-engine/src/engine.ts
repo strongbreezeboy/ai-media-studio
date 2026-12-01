@@ -1,4 +1,3 @@
-
 import { MediaTaskManager } from '@xinmark/media-core';
 
 import type {
@@ -10,13 +9,14 @@ import type {
 } from '@xinmark/media-core';
 
 import { MediaInspector } from './inspector/inspector.js';
-
-import type {
-  MediaInspectionResult,
-} from './inspector/types.js';
+import type { MediaInspectionResult } from './inspector/types.js';
 
 import { VideoTrimmer } from './processors/video-trimmer.js';
 import type { VideoTrimOptions } from './processors/video-trimmer.js';
+
+import { VideoConverter } from './processors/video-converter.js';
+import type { VideoConvertOptions } from './processors/video-converter.js';
+
 /**
  * 媒体引擎配置
  */
@@ -26,14 +26,7 @@ export interface MediaEngineOptions extends MediaTaskManagerOptions {}
  * 媒体任务执行结果
  */
 export interface MediaTaskExecution<T> {
-  /**
-   * 任务初始状态快照
-   */
   task: MediaTask;
-
-  /**
-   * 任务执行结果
-   */
   result: Promise<T>;
 }
 
@@ -48,14 +41,19 @@ export class MediaEngine {
   private readonly inspector: MediaInspector;
 
   private readonly videoTrimmer: VideoTrimmer;
+
+  private readonly videoConverter: VideoConverter;
+
   constructor(
     options: MediaEngineOptions = {},
     inspector: MediaInspector = new MediaInspector(),
     videoTrimmer: VideoTrimmer = new VideoTrimmer(),
+    videoConverter: VideoConverter = new VideoConverter(),
   ) {
     this.taskManager = new MediaTaskManager(options);
     this.inspector = inspector;
     this.videoTrimmer = videoTrimmer;
+    this.videoConverter = videoConverter;
   }
 
   /**
@@ -63,11 +61,10 @@ export class MediaEngine {
    */
   inspect(
     file: File,
-    options: ReadMetadataOptions = {}
+    options: ReadMetadataOptions = {},
   ): Promise<MediaInspectionResult> {
     return this.inspector.inspect(file, options);
   }
-
 
   /**
    * 创建并执行视频裁剪任务
@@ -87,10 +84,28 @@ export class MediaEngine {
       (context) => this.videoTrimmer.trim(file, options, context),
     );
 
-    return {
-      task,
-      result,
-    };
+    return { task, result };
+  }
+
+  /**
+   * 创建并执行视频格式转换任务
+   */
+  convertVideo(
+    file: File,
+    options: VideoConvertOptions,
+    taskOptions: Omit<CreateTaskOptions, 'type'> = {},
+  ): MediaTaskExecution<Blob> {
+    const task = this.createTask({
+      ...taskOptions,
+      type: 'video-convert',
+    });
+
+    const result = this.runTask(
+      task.id,
+      (context) => this.videoConverter.convert(file, options, context),
+    );
+
+    return { task, result };
   }
 
   /**
@@ -105,7 +120,7 @@ export class MediaEngine {
    */
   runTask<T>(
     taskId: string,
-    executor: TaskExecutor<T>
+    executor: TaskExecutor<T>,
   ): Promise<T> {
     return this.taskManager.run(taskId, executor);
   }
@@ -144,11 +159,12 @@ export class MediaEngine {
   clearFinishedTasks(): number {
     return this.taskManager.clearFinishedTasks();
   }
+
   /**
    * 订阅任务状态变化
    */
   subscribe(
-    listener: (tasks: MediaTask[]) => void
+    listener: (tasks: MediaTask[]) => void,
   ): () => void {
     return this.taskManager.subscribe(listener);
   }

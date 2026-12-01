@@ -248,3 +248,123 @@ describe('MediaEngine', () => {
     expect(engine.getTask(execution.task.id)?.status).toBe('failed');
   });
 });
+
+describe('MediaEngine 视频格式转换', () => {
+  it('应该通过 convertVideo 创建转换任务并返回 Blob', async () => {
+    const blob = new Blob(['converted video'], {
+      type: 'video/webm',
+    });
+
+    const videoConverter = {
+      convert: vi.fn().mockResolvedValue(blob),
+    } as unknown as import('../src/processors/video-converter.js').VideoConverter;
+
+    const engine = new MediaEngine(
+      {},
+      undefined,
+      undefined,
+      videoConverter,
+    );
+
+    const file = new File(['original video'], 'demo.mp4', {
+      type: 'video/mp4',
+    });
+
+    const options = { format: 'webm' as const };
+
+    const execution = engine.convertVideo(file, options);
+
+    expect(execution.task.type).toBe('video-convert');
+    expect(execution.task.status).toBe('pending');
+
+    const result = await execution.result;
+
+    expect(result).toBe(blob);
+
+    expect(videoConverter.convert).toHaveBeenCalledWith(
+      file,
+      options,
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+        onProgress: expect.any(Function),
+        onCleanup: expect.any(Function),
+      }),
+    );
+
+    expect(engine.getTask(execution.task.id)?.status).toBe('completed');
+  });
+
+  it('视频格式转换失败时任务应该进入 failed', async () => {
+    const videoConverter = {
+      convert: vi.fn().mockRejectedValue(
+        new Error('视频格式转换失败'),
+      ),
+    } as unknown as import('../src/processors/video-converter.js').VideoConverter;
+
+    const engine = new MediaEngine(
+      {},
+      undefined,
+      undefined,
+      videoConverter,
+    );
+
+    const file = new File(['original video'], 'demo.mp4', {
+      type: 'video/mp4',
+    });
+
+    const execution = engine.convertVideo(file, {
+      format: 'webm',
+    });
+
+    await expect(execution.result).rejects.toThrow('视频格式转换失败');
+
+    expect(engine.getTask(execution.task.id)?.status).toBe('failed');
+  });
+
+  it('视频格式转换超时时任务应该进入 failed', async () => {
+    const videoConverter = {
+      convert: vi.fn(
+        (
+          _file: File,
+          _options: { format: 'mp4' | 'webm' },
+          context: { signal: AbortSignal },
+        ) => {
+          return new Promise<Blob>((_resolve, reject) => {
+            context.signal.addEventListener(
+              'abort',
+              () => {
+                reject(
+                  new DOMException('任务已取消', 'AbortError'),
+                );
+              },
+              { once: true },
+            );
+          });
+        },
+      ),
+    } as unknown as import('../src/processors/video-converter.js').VideoConverter;
+
+    const engine = new MediaEngine(
+      {},
+      undefined,
+      undefined,
+      videoConverter,
+    );
+
+    const file = new File(['original video'], 'demo.mp4', {
+      type: 'video/mp4',
+    });
+
+    const execution = engine.convertVideo(
+      file,
+      { format: 'mp4' },
+      { timeout: 10 },
+    );
+
+    await expect(execution.result).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+
+    expect(engine.getTask(execution.task.id)?.status).toBe('failed');
+  });
+});

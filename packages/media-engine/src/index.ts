@@ -26,3 +26,12 @@ export {
 export type {
   VideoTrimOptions,
 } from './processors/video-trimmer.js';
+
+export {
+  VideoConverter,
+} from './processors/video-converter.js';
+
+export type {
+  VideoConvertOptions,
+  VideoOutputFormat,
+} from './processors/video-converter.js';

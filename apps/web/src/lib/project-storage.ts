@@ -23,6 +23,15 @@ export interface VideoTrimParameters {
   end: number;
 }
 
+
+export interface VideoConvertParameters {
+  format: 'mp4' | 'webm';
+}
+
+export type MediaProjectParameters =
+  | VideoTrimParameters
+  | VideoConvertParameters;
+
 /**
  * 项目记录
  */
@@ -35,7 +44,7 @@ export interface MediaProject {
   createdAt: number;
   updatedAt: number;
   status: MediaProjectStatus;
-  parameters: VideoTrimParameters;
+  parameters: MediaProjectParameters;
   outputBlob?: Blob;
   error?: string;
 }

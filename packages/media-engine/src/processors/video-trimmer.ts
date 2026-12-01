@@ -172,8 +172,16 @@ export class VideoTrimmer {
       once: true,
     });
 
-    // 注册兜底清理，防止异常路径遗留监听器
-    onCleanup(removeAbortListener);
+    // 等待转换取消完成后，再继续清理 Output 和 Input
+    onCleanup(async () => {
+      removeAbortListener();
+
+      if (cancelPromise) {
+        await cancelPromise.catch(() => {
+          // 取消失败不能阻断后续资源清理
+        });
+      }
+    });
 
     // 处理注册监听器前后发生取消的情况
     if (signal.aborted) {

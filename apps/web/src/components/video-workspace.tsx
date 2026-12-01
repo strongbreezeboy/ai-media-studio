@@ -17,6 +17,8 @@ import { VideoInspectorPanel } from '@/components/video-inspector-panel';
 
 import { formatDuration, formatSize } from '@/lib/media-format';
 import { getProjectByTaskId } from '@/lib/project-storage';
+import type { VideoOutputFormat } from '@xinmark/media-engine';
+import { useVideoConvertTask } from '@/hooks/use-video-convert-task';
 
 export function VideoWorkspace() {
   const {
@@ -42,6 +44,9 @@ export function VideoWorkspace() {
     cancelTask,
     clearFinishedTasks,
   } = useMediaTasks();
+
+  const [convertFormat, setConvertFormat] =
+  useState<VideoOutputFormat>('mp4');
 
   const isAnyTaskProcessing = tasks.some(
     (task) =>
@@ -93,6 +98,22 @@ export function VideoWorkspace() {
     setError,
   });
 
+  const {
+    convertedUrl,
+    isProcessing: isConverting,
+    saveWarning: convertSaveWarning,
+    handleCreateTask: handleConvertTask,
+  } = useVideoConvertTask({
+    engine,
+    file,
+    format: convertFormat,
+    setError,
+  });
+
+  const [activeResult, setActiveResult] = useState<
+    'history' | 'trim' | 'convert' | null
+  >(null);
+
   // 当前选中的历史任务结果
   const [selectedResultUrl, setSelectedResultUrl] = useState('');
   const [selectedResultTaskId, setSelectedResultTaskId] = useState<string | null>(null);
@@ -116,6 +137,18 @@ export function VideoWorkspace() {
     removeMediaFile();
   }
 
+  async function handleCreateTrimTask() {
+    setActiveResult('trim');
+    setSelectedResultTaskId(null);
+    await handleCreateTask();
+  }
+
+  async function handleCreateConvertTask() {
+    setActiveResult('convert');
+    setSelectedResultTaskId(null);
+    await handleConvertTask();
+  }
+
   async function handleViewResult(taskId: string) {
     const requestId = ++resultRequestIdRef.current;
 
@@ -134,6 +167,7 @@ export function VideoWorkspace() {
 
       setSelectedResultUrl(url);
       setSelectedResultTaskId(taskId);
+      setActiveResult('history');
       setError('');
     } catch (err) {
       if (requestId !== resultRequestIdRef.current) return;
@@ -262,7 +296,11 @@ export function VideoWorkspace() {
               onTrimStartChange={handleTrimStartChange}
               onTrimEndChange={handleTrimEndChange}
               onSeekVideo={handleSeekVideo}
-              onCreateTask={handleCreateTask}
+              onCreateTask={handleCreateTrimTask}
+              convertFormat={convertFormat}
+              isConverting={isConverting}
+              onConvertFormatChange={setConvertFormat}
+              onConvert={handleCreateConvertTask}
             />
           ) : (
             <div className="rounded-xl border border-slate-800 bg-[#101827] p-4">

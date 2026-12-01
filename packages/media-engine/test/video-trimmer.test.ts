@@ -612,6 +612,72 @@ describe('VideoTrimmer', () => {
       // 输入资源应该正常释放
       expect(mockInput.dispose).toHaveBeenCalledTimes(1);
     });
+    it('取消尚未完成时应该等待转换资源释放后再清理输入输出', async () => {
+      const controller = new AbortController();
+
+      const { context, cleanups } = createContext(
+        controller.signal,
+      );
+
+      let resolveCancel!: () => void;
+      let resolveExecute!: () => void;
+
+      mockConversion.cancel.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveCancel = () => {
+              mockOutput.state = 'canceled';
+              resolve();
+            };
+          }),
+      );
+
+      mockConversion.execute.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveExecute = resolve;
+          }),
+      );
+
+      const trimPromise = trimmer.trim(
+        createVideoFile(),
+        { start: 0, end: 10 },
+        context,
+      );
+
+      await vi.waitFor(() => {
+        expect(mockConversion.execute).toHaveBeenCalled();
+      });
+
+      controller.abort();
+
+      await vi.waitFor(() => {
+        expect(mockConversion.cancel).toHaveBeenCalledTimes(1);
+      });
+
+      resolveExecute();
+
+      await expect(trimPromise).rejects.toMatchObject({
+        name: 'AbortError',
+      });
+
+      const cleanupPromise = runCleanups(cleanups);
+
+      await Promise.resolve();
+
+      // 取消尚未完成，不应该提前清理
+      expect(mockOutput.cancel).not.toHaveBeenCalled();
+      expect(mockInput.dispose).not.toHaveBeenCalled();
+
+      resolveCancel();
+
+      await cleanupPromise;
+
+      // 转换取消完成后，不重复取消 Output
+      expect(mockOutput.cancel).not.toHaveBeenCalled();
+      expect(mockInput.dispose).toHaveBeenCalledTimes(1);
+    });
+
   });
 
   describe('媒体轨道校验', () => {
